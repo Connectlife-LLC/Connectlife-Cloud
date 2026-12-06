@@ -22,32 +22,30 @@ pip install connectlife-cloud
 
 ```python
 import asyncio
-from connectlife_cloud import ConnectLifeCloudClient
+from connectlife_cloud import HisenseApiClient
+
+async def token_getter() -> str:
+    return "your_access_token"
 
 async def main():
-    client = ConnectLifeCloudClient(
-        client_id="your_client_id",
-        client_secret="your_client_secret"
-    )
-    
+    client = HisenseApiClient(token=token_getter)
+
     try:
-        # Get devices
-        devices = await client.get_devices(access_token="your_token")
+        devices = await client.async_get_devices()
         print(f"Found {len(devices)} devices")
-        
-        # Control a device
-        result = await client.control_device(
+
+        result = await client.async_control_device(
             puid="device_puid",
-            properties={"power": True, "mode": "cool"},
-            access_token="your_token"
+            properties={"t_power": "1"},
         )
         print(f"Control result: {result}")
-        
     finally:
-        await client.close()
+        await client.async_cleanup()
 
 asyncio.run(main())
 ```
+
+Pass an injected `aiohttp.ClientSession` as `session=` when embedding in Home Assistant (`async_get_clientsession(hass)`). A static `token="..."` string still works, but it will not refresh.
 
 ## API Reference
 

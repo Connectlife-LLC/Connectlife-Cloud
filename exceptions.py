@@ -1,5 +1,7 @@
 """Exceptions for ConnectLife Cloud API client."""
 
+from __future__ import annotations
+
 from typing import Any
 
 
@@ -27,7 +29,12 @@ class ConnectLifeCloudConnectionError(ConnectLifeCloudError):
 class ConnectLifeCloudAPIError(ConnectLifeCloudError):
     """API response related errors."""
 
-    def __init__(self, message: str, status_code: int = None, response_data: Any = None) -> None:
+    def __init__(
+        self,
+        message: str,
+        status_code: int | None = None,
+        response_data: Any = None,
+    ) -> None:
         """Initialize the exception."""
         super().__init__(message, response_data)
         self.status_code = status_code

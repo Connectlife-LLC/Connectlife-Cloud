@@ -51,6 +51,7 @@ class ConnectLifeCloudClient:
         self.client_secret = client_secret
         self.base_url = base_url.rstrip("/")
         self.oauth_url = oauth_url.rstrip("/")
+        self._owns_session = session is None
         self.session = session or aiohttp.ClientSession()
         self._source_id: Optional[str] = None
         self._devices: Dict[str, DeviceInfo] = {}
@@ -59,8 +60,8 @@ class ConnectLifeCloudClient:
         self._status_callbacks: Dict[str, Callable[[Dict[str, Any]], None]] = {}
 
     async def close(self) -> None:
-        """Close the client session."""
-        if self.session and not self.session.closed:
+        """Close the client session when this client created it."""
+        if self._owns_session and self.session and not self.session.closed:
             await self.session.close()
 
     def _generate_uuid(self) -> str:
@@ -204,15 +205,24 @@ class ConnectLifeCloudClient:
                 _LOGGER.debug("Response status: %d", resp.status)
                 _LOGGER.debug("Response body: %s", response_text)
 
+                if resp.status in (401, 403):
+                    raise ConnectLifeCloudAuthError(
+                        f"Authentication failed: HTTP {resp.status}"
+                    )
+
                 resp.raise_for_status()
 
                 try:
                     response_data = json.loads(response_text)
                 except json.JSONDecodeError as err:
-                    raise ConnectLifeCloudAPIError(f"Invalid JSON response: {response_text}")
+                    raise ConnectLifeCloudAPIError(
+                        f"Invalid JSON response: {response_text}"
+                    ) from err
 
                 if not isinstance(response_data, dict):
-                    raise ConnectLifeCloudAPIError(f"Unexpected response format: {response_data}")
+                    raise ConnectLifeCloudAPIError(
+                        f"Unexpected response format: {response_data}"
+                    )
 
                 if response_data.get("resultCode") != 0:
                     error_msg = response_data.get("msg", "Unknown error")
@@ -220,10 +230,10 @@ class ConnectLifeCloudClient:
 
                 return response_data
 
-        except aiohttp.ClientError as err:
-            raise ConnectLifeCloudConnectionError(f"HTTP request failed: {err}")
-        except Exception as err:
-            raise ConnectLifeCloudError(f"API request failed: {err}")
+        except ConnectLifeCloudError:
+            raise
+        except (TimeoutError, aiohttp.ClientError) as err:
+            raise ConnectLifeCloudConnectionError(f"HTTP request failed: {err}") from err
 
     async def get_devices(self, access_token: str) -> Dict[str, DeviceInfo]:
         """Get list of devices with their current status."""
@@ -251,9 +261,8 @@ class ConnectLifeCloudClient:
 
             return devices
 
-        except Exception as err:
-            _LOGGER.error("Failed to fetch devices: %s", err)
-            raise ConnectLifeCloudError(f"Error communicating with API: {err}")
+        except ConnectLifeCloudError:
+            raise
 
     async def control_device(
         self, puid: str, properties: Dict[str, Any], access_token: str
@@ -280,8 +289,8 @@ class ConnectLifeCloudClient:
                 error_msg = response.get("msg", "Unknown error")
                 raise ConnectLifeCloudAPIError(f"Control failed: {error_msg}")
 
-        except Exception as err:
-            raise ConnectLifeCloudError(f"Failed to control device: {err}")
+        except ConnectLifeCloudError:
+            raise
 
     async def register_phone_device(self, phone_code: str, access_token: str) -> bool:
         """Register phone code with the ConnectLife notification service."""
@@ -554,9 +563,8 @@ class ConnectLifeCloudClient:
 
             return devices_with_parsers
 
-        except Exception as err:
-            _LOGGER.error("Failed to fetch devices with parsers: %s", err)
-            raise ConnectLifeCloudError(f"Error communicating with API: {err}")
+        except ConnectLifeCloudError:
+            raise
 
     def _check_power_support(
         self,

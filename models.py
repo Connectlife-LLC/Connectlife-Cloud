@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
 from .constants import DeviceType
+from .exceptions import ConnectLifeCloudAPIError
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -89,7 +90,8 @@ class DeviceInfo:
         self.onOff = self.status.get("t_power")
         self.seq = data.get("seq")
         self.create_time = data.get("createTime")
-        self._is_online = self.offline_state in (1, "1")
+        # API field offlineState: 1 = offline, 0 = online.
+        self._is_online = self.offline_state not in (1, "1")
         self._is_onOff = self.onOff in {1, "1"}
         self.static_data = data.get("staticData", {})
         _LOGGER.debug(
@@ -113,7 +115,7 @@ class DeviceInfo:
 
     @property
     def is_onOff(self) -> bool:
-        """Return if device is offline."""
+        """Return if the device is powered on."""
         return self._is_onOff
 
     def get_device_type(self) -> DeviceType | None:
@@ -249,5 +251,5 @@ class DeviceStatus:
         """Set online status."""
         self.online = online
 
-class HisenseApiError(Exception):
-    """Raised when API request fails."""
+class HisenseApiError(ConnectLifeCloudAPIError):
+    """Deprecated alias for ConnectLifeCloudAPIError."""

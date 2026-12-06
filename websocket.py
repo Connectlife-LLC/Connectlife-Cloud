@@ -14,12 +14,32 @@ from typing import Any, Awaitable, Callable, Optional
 import aiohttp
 
 from .client import ConnectLifeCloudClient
+from .exceptions import ConnectLifeCloudError
 from .models import NotificationInfo
 
 LOGGER = logging.getLogger(__name__)
 
 MessageCallback = Callable[[dict[str, Any]], None]
 TokenGetter = Callable[[], Awaitable[str]]
+
+
+def parse_websocket_content(content: Any) -> dict[str, Any] | None:
+    """Normalize WebSocket ``content`` to a dict.
+
+    The service may send ``content`` as an object or as a JSON string.
+    """
+    if content is None:
+        return None
+    if isinstance(content, dict):
+        return content
+    if isinstance(content, str):
+        try:
+            parsed = json.loads(content)
+        except json.JSONDecodeError:
+            LOGGER.warning("WebSocket content is not valid JSON")
+            return None
+        return parsed if isinstance(parsed, dict) else None
+    return None
 
 
 class ConnectLifeWebSocket:
@@ -118,7 +138,9 @@ class ConnectLifeWebSocket:
                 elif msg.type == aiohttp.WSMsgType.CLOSED:
                     LOGGER.debug("WebSocket closed by server")
                     break
-        except Exception as err:
+        except asyncio.CancelledError:
+            raise
+        except aiohttp.ClientError as err:
             LOGGER.error("WebSocket listener error: %s", err)
         finally:
             if not self._closing:
@@ -129,6 +151,10 @@ class ConnectLifeWebSocket:
             base64_decoded = base64.b64decode(raw_message)
             decoded_content = base64_decoded.decode("utf-8")
             data = json.loads(decoded_content)
+            if isinstance(data.get("content"), str):
+                parsed_content = parse_websocket_content(data["content"])
+                if parsed_content is not None:
+                    data["content"] = parsed_content
             self._message_callback(data)
         except (binascii.Error, UnicodeDecodeError, json.JSONDecodeError) as err:
             LOGGER.error("Failed to decode WebSocket message: %s", err)
@@ -168,8 +194,9 @@ class ConnectLifeWebSocket:
                 return
 
             self._task = self._loop.create_task(self._connect_ws())
-        except Exception as err:
+        except (TypeError, aiohttp.ClientError, ConnectLifeCloudError) as err:
             LOGGER.error("Failed to connect WebSocket: %s", err)
+            raise
 
     async def async_disconnect(self) -> None:
         """Disconnect from the WebSocket."""
