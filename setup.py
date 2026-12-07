@@ -13,7 +13,7 @@ requirements = [
 
 setup(
     name="connectlife-cloud",
-    version="0.4.0",
+    version="0.4.1",
        author="ConnectLife LLC",
     author_email="support@connectlife.com",
     description="ConnectLife Cloud API client library for Home Assistant integrations",
