@@ -21,8 +21,7 @@ setup(
     long_description_content_type="text/markdown",
     url="https://github.com/Connectlife-LLC/connectlife-cloud",
     license="MIT",
-    packages=["connectlife_cloud", "connectlife_cloud.devices"],
-    package_dir={"connectlife_cloud": ".", "connectlife_cloud.devices": "devices"},
+    packages=find_packages(include=["connectlife_cloud", "connectlife_cloud.*"]),
     classifiers=[
         "Development Status :: 4 - Beta",
         "Intended Audience :: Developers",

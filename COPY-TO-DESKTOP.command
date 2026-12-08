@@ -11,6 +11,6 @@ rsync -a --delete \
   --exclude 'build' \
   --exclude '*.egg-info' \
   "$SRC/" "$DEST/"
-echo "Synced 0.4.0 to $DEST"
+echo "Synced 0.4.1 to $DEST"
 git -C "$DEST" log -1 --oneline || true
 read -r -p "Press Enter to close"
